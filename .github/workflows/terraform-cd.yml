@@ -1,0 +1,146 @@
+name: Terraform CD (Manual Approval)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Terraform deployment action"
+        required: true
+        default: "apply"
+        type: choice
+        options:
+          - apply
+          - destroy
+      confirm_destroy:
+        description: "Type DESTROY to confirm when action is destroy"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+# Never cancel an active apply/destroy — interrupting mid-run can leave state locked or partial
+concurrency:
+  group: terraform-cd-production
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan (${{ inputs.action }})
+    runs-on: ubuntu-latest
+
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+
+    steps:
+      - name: Guard Destroy Confirmation
+        if: ${{ inputs.action == 'destroy' && inputs.confirm_destroy != 'DESTROY' }}
+        run: |
+          echo "::error::Destroy aborted. To destroy infrastructure, type DESTROY in the confirm_destroy input."
+          exit 1
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Azure Login (Entra ID OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10.0"
+
+      - name: Terraform Init (Remote State via Entra ID)
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TF_STATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.TF_STATE_SA }}" \
+            -backend-config="container_name=${{ vars.TF_STATE_CONTAINER }}" \
+            -backend-config="key=${{ vars.TF_STATE_KEY }}"
+
+      - name: Terraform Plan (Apply)
+        if: ${{ inputs.action == 'apply' }}
+        run: terraform plan -input=false -no-color -out=tfplan | tee plan_output.txt
+
+      - name: Terraform Plan (Destroy)
+        if: ${{ inputs.action == 'destroy' }}
+        run: terraform plan -destroy -input=false -no-color -out=tfplan | tee plan_output.txt
+
+      - name: Upload Saved Plan Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan-${{ github.run_id }}
+          path: tfplan
+          retention-days: 1
+
+      - name: Publish Plan Summary
+        if: always()
+        run: |
+          echo "### Terraform CD Plan (${{ inputs.action }})" >> $GITHUB_STEP_SUMMARY
+          echo '```hcl' >> $GITHUB_STEP_SUMMARY
+          tail -n 60 plan_output.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+  deploy:
+    name: Execute (${{ inputs.action }})
+    runs-on: ubuntu-latest
+    needs: plan
+    environment: production
+
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Download Approved Plan Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: tfplan-${{ github.run_id }}
+          path: .
+
+      - name: Azure Login (Entra ID OIDC - Production Environment)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10.0"
+
+      - name: Terraform Init (Remote State via Entra ID)
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TF_STATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.TF_STATE_SA }}" \
+            -backend-config="container_name=${{ vars.TF_STATE_CONTAINER }}" \
+            -backend-config="key=${{ vars.TF_STATE_KEY }}"
+
+      - name: Execute Approved Plan
+        run: terraform apply -input=false -no-color tfplan | tee apply_output.txt
+
+      - name: Publish Deployment Summary
+        if: always()
+        run: |
+          echo "### Terraform CD Execution (${{ inputs.action }})" >> $GITHUB_STEP_SUMMARY
+          echo '```hcl' >> $GITHUB_STEP_SUMMARY
+          tail -n 60 apply_output.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
