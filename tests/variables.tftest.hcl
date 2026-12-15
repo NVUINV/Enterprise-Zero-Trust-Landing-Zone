@@ -1,6 +1,12 @@
 # Offline unit tests for root variable validation rules.
 # Uses a mocked azurerm provider and in-memory state — requires zero Azure credentials.
-mock_provider "azurerm" {}
+mock_provider "azurerm" {
+  mock_data "azurerm_policy_definition_built_in" {
+    defaults = {
+      id = "/providers/Microsoft.Authorization/policyDefinitions/00000000-0000-0000-0000-000000000000"
+    }
+  }
+}
 
 run "valid_default_inputs" {
   command = plan
