@@ -1,10 +1,17 @@
 # Enterprise Zero-Trust Azure Landing Zone (Terraform)
 
+[![Terraform CI](https://github.com/NVUINV/Enterprise-Zero-Trust-Landing-Zone/actions/workflows/terraform-ci.yml/badge.svg?branch=main)](https://github.com/NVUINV/Enterprise-Zero-Trust-Landing-Zone/actions/workflows/terraform-ci.yml)
+![Terraform](https://img.shields.io/badge/Terraform-%3E%3D1.10.0-7B42BC?logo=terraform&logoColor=white)
+![AzureRM](https://img.shields.io/badge/AzureRM-~%3E5.15-0078D4?logo=microsoftazure&logoColor=white)
+![Auth](https://img.shields.io/badge/Auth-Entra%20ID%20OIDC-00A4EF?logo=microsoft&logoColor=white)
+
 A greenfield, modular **Enterprise Zero-Trust Landing Zone** on Microsoft Azure built using pure native **`hashicorp/azurerm` (`~> 5.15`)** resources, **Entra ID OIDC** passwordless CI/CD authentication, and **Azure Storage Blob Lease** remote state locking (`use_azuread_auth = true`).
 
 ---
 
 ## Architecture Overview
+
+![Enterprise Zero-Trust Azure Landing Zone Architecture](docs/architecture.png)
 
 The Landing Zone follows **Microsoft Cloud Adoption Framework (CAF)** separation of concerns across four isolated Resource Groups and four composable Terraform modules (**66 resources** total):
 
@@ -27,6 +34,8 @@ The Landing Zone follows **Microsoft Cloud Adoption Framework (CAF)** separation
 ---
 
 ## Repository Structure
+
+├── docs/architecture.png
 
 ```text
 ├── .github/
