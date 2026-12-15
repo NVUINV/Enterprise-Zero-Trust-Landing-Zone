@@ -22,3 +22,19 @@ module "governance" {
   policy_enforcement_mode   = true
   paas_public_access_effect = "Deny"
 }
+
+# ------------------------------------------------------------------------------
+# Layer 2: Hub-and-Spoke Networking, Azure Firewall, UDRs & Private DNS
+# ------------------------------------------------------------------------------
+module "networking" {
+  source = "./modules/networking"
+
+  project_name               = var.project_name
+  environment                = var.environment
+  location                   = var.location
+  hub_resource_group_name    = module.governance.resource_group_names["hub"]
+  spoke_resource_group_name  = module.governance.resource_group_names["spoke"]
+  hub_firewall_subnet_prefix = var.hub_firewall_subnet_prefix
+  firewall_sku_tier          = var.firewall_sku_tier
+  tags                       = local.common_tags
+}
