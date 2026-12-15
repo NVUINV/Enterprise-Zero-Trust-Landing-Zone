@@ -38,3 +38,32 @@ module "networking" {
   firewall_sku_tier          = var.firewall_sku_tier
   tags                       = local.common_tags
 }
+
+# ------------------------------------------------------------------------------
+# Layer 3: Workload Identity (User-Assigned Managed Identity)
+# ------------------------------------------------------------------------------
+module "identity" {
+  source = "./modules/identity"
+
+  project_name                 = var.project_name
+  environment                  = var.environment
+  location                     = var.location
+  identity_resource_group_name = module.governance.resource_group_names["identity"]
+  tags                         = local.common_tags
+}
+
+# ------------------------------------------------------------------------------
+# Layer 4: Zero-Trust Workload PaaS Services, Private Endpoints & RBAC
+# ------------------------------------------------------------------------------
+module "workload_data" {
+  source = "./modules/workload-data"
+
+  project_name                   = var.project_name
+  environment                    = var.environment
+  location                       = var.location
+  workload_resource_group_name   = module.governance.resource_group_names["workload"]
+  private_endpoints_subnet_id    = module.networking.subnet_ids["spoke_private_endpoints"]
+  private_dns_zone_ids           = module.networking.private_dns_zone_ids
+  workload_identity_principal_id = module.identity.workload_identity_principal_id
+  tags                           = local.common_tags
+}

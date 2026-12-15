@@ -35,3 +35,25 @@ output "networking_private_dns_zone_ids" {
   description = "Map of Private Link DNS zone names to their ARM resource IDs."
   value       = module.networking.private_dns_zone_ids
 }
+
+output "identity_workload_uami" {
+  description = "Identifiers for the workload User-Assigned Managed Identity."
+  value = {
+    id           = module.identity.workload_identity_id
+    name         = module.identity.workload_identity_name
+    principal_id = module.identity.workload_identity_principal_id
+    client_id    = module.identity.workload_identity_client_id
+  }
+}
+
+output "workload_data_endpoints" {
+  description = "Private endpoint FQDNs and private IP addresses for workload Storage and Key Vault."
+  value = {
+    storage_account_name          = module.workload_data.storage_account_name
+    storage_primary_blob_endpoint = module.workload_data.storage_primary_blob_endpoint
+    storage_private_endpoint_ip   = module.workload_data.storage_private_endpoint_ip
+    key_vault_name                = module.workload_data.key_vault_name
+    key_vault_uri                 = module.workload_data.key_vault_uri
+    key_vault_private_endpoint_ip = module.workload_data.key_vault_private_endpoint_ip
+  }
+}
