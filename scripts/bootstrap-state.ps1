@@ -41,7 +41,6 @@ Write-Host "==> [1/7] Verifying active Azure CLI session..." -ForegroundColor Cy
 $SubscriptionId = (az account show --query id -o tsv).Trim()
 Assert-AzSuccess "az account show (run 'az login' first)"
 
-$TenantId = (az account show --query tenantId -o tsv).Trim()
 Assert-AzSuccess "read tenantId"
 
 $UserObjectId = (az ad signed-in-user show --query id -o tsv).Trim()
